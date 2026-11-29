@@ -15,6 +15,7 @@ import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -338,6 +339,20 @@ public class MainActivity extends Activity {
                         startActivity(i);
                     } catch (Exception e) {
                         // settings screen not available on this device
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     }
                 }
             });

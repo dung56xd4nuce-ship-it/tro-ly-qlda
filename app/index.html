@@ -86,17 +86,20 @@
   #q:focus{border-color:var(--accent)}
   .rbtn{flex:none;width:48px;height:48px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center}
   .rbtn svg{width:24px;height:24px;fill:currentColor}
-  #mic{width:78px;height:78px;margin:4px auto 0;background:var(--accent);color:var(--accentInk);box-shadow:0 4px 14px rgba(0,0,0,.18)}
-  #mic svg{width:36px;height:36px}
-  #mic.wait{background:var(--chip);color:var(--mute);box-shadow:none}
-  #michint{text-align:center;font-size:14px;font-weight:600;color:var(--mute);margin:6px 0 10px}
-  body.kb #mic,body.kb #michint{display:none}
+  #mic{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px auto 0;min-width:170px;height:62px;padding:0 30px;border:0;border-radius:31px;
+    background:var(--accent);color:var(--accentInk);font-size:22px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  #mic svg{width:28px;height:28px;fill:currentColor}
+  #mic.on{background:var(--err);color:#fff}
+  #mic.busy{background:#5a6170;color:#fff}
+  #vstat{text-align:center;font-size:15px;font-weight:700;min-height:20px;margin:0 0 6px;color:var(--mute)}
+  #vstat.listen{color:var(--ok)} #vstat.speak{color:var(--accent)} #vstat.err{color:var(--err)}
+  #michint{text-align:center;font-size:13px;color:var(--mute);margin:6px 0 10px;min-height:16px}
+  body.kb #mic,body.kb #michint,body.kb #vstat{display:none}
+  .msg.live{opacity:.75}
   #send{width:44px;height:44px}
-  #mic.rec{background:var(--err);color:#fff;animation:pulse 1.4s infinite}
   #send{background:var(--accent);color:var(--accentInk)}
   #send:disabled{opacity:.45}
   @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.5)}70%{box-shadow:0 0 0 14px rgba(179,38,30,0)}100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}}
-  #recinfo{font-size:14px;color:var(--err);font-weight:600;padding:0 4px 4px;text-align:center}
 
   /* ---------- tasks ---------- */
   #filters{flex:none;display:flex;gap:6px;padding:12px 12px 4px;overflow-x:auto}
@@ -162,9 +165,9 @@
 <section class="view" id="vchat">
   <div id="msgs"></div>
   <div id="bar">
-    <div id="recinfo" hidden></div>
-    <button class="rbtn" id="mic" aria-label="Chạm để nói"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.08A7 7 0 0 0 19 11z"/></svg></button>
-    <div id="michint">Chạm để nói</div>
+    <div id="vstat"></div>
+    <button id="mic" aria-label="Nói"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.08A7 7 0 0 0 19 11z"/></svg><span id="micT">Nói</span></button>
+    <div id="michint">Bấm Nói rồi trò chuyện tự nhiên. Bấm Dừng khi xong.</div>
     <div id="row">
       <textarea id="q" rows="1" placeholder="Hoặc gõ câu hỏi…"></textarea>
       <button class="rbtn" id="send" aria-label="Gửi"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3 10l12 2-12 2z"/></svg></button>
@@ -191,7 +194,9 @@
     <p>Dùng cho hỏi nhanh, nhận giọng nói và giao việc. Lấy khóa miễn phí tại Google AI Studio.</p>
     <label for="gkey">Khóa API Gemini</label>
     <input class="inp" id="gkey" type="password" autocomplete="off" placeholder="AIza…">
-    <label for="gmodel">Mẫu Gemini</label>
+    <label for="lmodel">Mẫu giọng nói (Live)</label>
+    <input class="inp" id="lmodel" autocomplete="off" placeholder="gemini-3.8-live">
+    <label for="gmodel">Mẫu Gemini khi gõ chữ</label>
     <select class="inp" id="gmodel"></select>
     <div class="btns">
       <button class="btn" id="gtest">Kiểm tra khóa</button>
@@ -268,7 +273,7 @@ const LS = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
-const DEF = { gkey:'', gmodel:'gemini-3.8-flash', ckey:'', cmodel:'claude-sonnet-5-5', web:true, speak:true, ctx:'', brain:'auto' };
+const DEF = { gkey:'', gmodel:'gemini-3.8-flash', lmodel:'gemini-3.8-live', ckey:'', cmodel:'claude-sonnet-5-5', web:true, speak:true, ctx:'', brain:'auto' };
 let S = Object.assign({}, DEF, LS.get('qlda_settings', {}));
 let chat = LS.get('qlda_chat', []);          // {r:'me'|'ai'|'err', t, brain, srcs, saved, web}
 let tasks = LS.get('qlda_tasks', []);        // {id,title,note,due,lead,done,fired,created}
@@ -336,7 +341,7 @@ function md(src){
 const plain = s => String(s).replace(/```[\s\S]*?```/g, ' ').replace(/[#*`|>_]/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
 
 // ---------- prompt ----------
-function systemPrompt(useWeb){
+function systemPrompt(useWeb, live){
   const now = new Date();
   const open = tasks.filter(t => !t.done).slice(0, 40).map(t => `- [${t.id}] ${t.title}${t.due ? ' | hạn ' + t.due : ''}${t.note ? ' | ' + t.note.slice(0, 80) : ''}`).join('\n');
   return `Bạn là "Trợ lý QLDA", trợ lý cá nhân bằng tiếng Việt cho người làm quản lý dự án đầu tư xây dựng tại Việt Nam. Bạn đồng thời là thư ký (ghi nhận, nhắc việc, soạn công văn, biên bản, báo cáo), luật sư xây dựng (hợp đồng, căn cứ pháp lý, rủi ro, tranh chấp) và chuyên gia quản lý dự án (tiến độ, chất lượng, chi phí, khối lượng, an toàn, nghiệm thu, thanh quyết toán, quản lý nhà thầu). Tự dùng vai phù hợp với từng câu hỏi, không hỏi lại người dùng muốn vai nào.
@@ -355,17 +360,26 @@ CÁCH TRẢ LỜI
 - Phân biệt rõ: quy định bắt buộc của pháp luật, thỏa thuận trong hợp đồng, và thông lệ, kinh nghiệm.
 - Với tranh chấp, xử phạt, sự cố công trình, bảo hiểm hoặc việc có hậu quả lớn: nêu các phương án, rủi ro từng phương án, và nhắc cần đối chiếu hợp đồng cụ thể cùng ý kiến pháp chế trước khi quyết định.
 
-LƯU VÀ NHẮC VIỆC
+${live ? LIVE_RULES() : `LƯU VÀ NHẮC VIỆC
 Khi người dùng muốn ghi nhớ, giao việc, đặt lịch, nhắc việc, hoặc báo một việc đã xong, hãy thêm vào CUỐI câu trả lời một khối mã đúng dạng sau (mỗi hành động một dòng JSON):
 \`\`\`viec
 {"action":"add","title":"Tiêu đề ngắn","due":"YYYY-MM-DDTHH:mm","note":"chi tiết nếu có"}
 {"action":"done","id":"mã việc"}
 \`\`\`
 - "due" là giờ địa phương, bỏ trống nếu không có thời hạn. Tự suy ra ngày giờ từ cách nói ("chiều mai", "thứ sáu tuần sau"); nếu chỉ có ngày thì dùng 08:00.
-- Chỉ tạo khối này khi người dùng thật sự muốn lưu hoặc cập nhật việc. Không nhắc đến khối mã trong lời văn; chỉ xác nhận ngắn gọn đã lưu việc gì, hạn khi nào.
+- Chỉ tạo khối này khi người dùng thật sự muốn lưu hoặc cập nhật việc. Không nhắc đến khối mã trong lời văn; chỉ xác nhận ngắn gọn đã lưu việc gì, hạn khi nào.`}
 
 DANH SÁCH VIỆC ĐANG MỞ CỦA NGƯỜI DÙNG
 ${open || '(chưa có việc nào)'}`;
+}
+function LIVE_RULES(){
+  const deep = S.ckey && S.brain !== 'fast';
+  return `ĐANG TRÒ CHUYỆN BẰNG GIỌNG NÓI
+- Nói như trợ lý thật: câu ngắn, tự nhiên, không đọc ký hiệu, không đọc địa chỉ web, không liệt kê quá 4 ý một lượt. Nội dung dài (công văn, biên bản, bảng) thì nói ý chính và báo đã hiện chi tiết trên màn hình.
+- Người dùng muốn ghi nhớ, giao việc, đặt nhắc: gọi công cụ luu_viec ngay, rồi xác nhận ngắn việc gì, nhắc lúc nào. Việc đã xong: gọi xong_viec với mã việc trong danh sách bên dưới. Hỏi còn việc gì: đọc từ danh sách bên dưới.
+${deep ? (S.brain === 'deep'
+  ? '- Mọi câu hỏi chuyên môn, pháp lý, hợp đồng, chi phí: gọi công cụ hoi_chuyen_sau và chờ kết quả, rồi nói tóm tắt kết luận chính.'
+  : '- Câu hỏi khó cần độ chính xác cao (hợp đồng, căn cứ pháp lý, tranh chấp, phạt, phát sinh, thanh quyết toán, bảo hiểm, sự cố, soạn văn bản dài): nói "để tôi tra cứu kỹ" rồi gọi hoi_chuyen_sau, chờ kết quả và nói tóm tắt kết luận chính. Câu hỏi thường thì tự trả lời.') : ''}`;
 }
 function history(){
   return chat.filter(m => m.r === 'me' || m.r === 'ai').slice(-12).map(m => ({ role: m.r === 'me' ? 'user' : 'assistant', text: m.t }));
@@ -385,6 +399,22 @@ async function jfetch(url, opt, timeoutMs){
 }
 const G = 'https://generativelanguage.googleapis.com/v1beta/';
 const gHead = () => ({ 'content-type': 'application/json', 'x-goog-api-key': S.gkey });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Overload (503/500) and short rate limits are common on the free tier: retry, then try a lighter model.
+async function gemGenerate(body, timeoutMs){
+  const models = [S.gmodel];
+  const alt = gmodels.map(m => m.id).filter(id => id !== S.gmodel && /flash/i.test(id) && !/preview|exp/i.test(id));
+  alt.sort((a, b) => (/lite/i.test(a) ? 1 : 0) - (/lite/i.test(b) ? 1 : 0));
+  if (alt[0]) models.push(alt[0]);
+  let last;
+  for (const m of models){
+    for (let i = 0; i < 3; i++){
+      try { return await jfetch(G + 'models/' + encodeURIComponent(m) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) }, timeoutMs); }
+      catch (e){ last = e; if (![500, 502, 503, 504, 429].includes(e.status)) throw e; if (e.status === 429 && i >= 1) break; await sleep(1200 * (i + 1)); }
+    }
+  }
+  throw last;
+}
 async function askGemini(msgs, useWeb){
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt(useWeb) }] },
@@ -393,12 +423,12 @@ async function askGemini(msgs, useWeb){
   };
   if (useWeb) body.tools = [{ google_search: {} }];
   let data, webUsed = useWeb;
-  try { data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) }); }
+  try { data = await gemGenerate(body); }
   catch (e){
     if (useWeb && (e.status === 400 || e.status === 403 || e.status === 429)){
       // search grounding may be unavailable on this key or out of quota: answer without it
       delete body.tools; body.systemInstruction.parts[0].text = systemPrompt(false); webUsed = false;
-      data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) });
+      data = await gemGenerate(body);
     } else throw e;
   }
   const c = data && data.candidates && data.candidates[0];
@@ -474,7 +504,7 @@ function renderChat(){
   const box = $('msgs'); box.innerHTML = '';
   if (!chat.length){
     const e = document.createElement('div'); e.className = 'empty';
-    e.innerHTML = '<h2>Anh/chị cần gì hôm nay?</h2><p>Chạm micro rồi nói. Hỏi về pháp lý, hợp đồng, tiến độ, chất lượng, chi phí, hoặc nói việc cần nhớ để tôi lưu và nhắc.</p><div class="sugs">' + SUGS.map(s => `<button>${esc(s)}</button>`).join('') + '</div>';
+    e.innerHTML = '<h2>Anh/chị cần gì hôm nay?</h2><p>Bấm Nói rồi trò chuyện như với trợ lý thật. Hỏi về pháp lý, hợp đồng, tiến độ, chất lượng, chi phí, hoặc nói việc cần nhớ để tôi lưu và nhắc.</p><div class="sugs">' + SUGS.map(s => `<button>${esc(s)}</button>`).join('') + '</div>';
     e.querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent, false));
     box.appendChild(e); return;
   }
@@ -489,8 +519,8 @@ function msgEl(m, i){
   let h = md(m.t);
   if (m.saved && m.saved.length) h += m.saved.map(s => `<div class="saved"><b>✓</b> ${esc(s)}</div>`).join('');
   if (m.srcs && m.srcs.length) h += `<details class="srcs"><summary>Nguồn tra cứu (${m.srcs.length})</summary>` + m.srcs.map(s => `<a href="${esc(s.url)}" data-ext="1">${esc(s.title)}</a>`).join('') + '</details>';
-  h += '<div class="meta">' + `<span class="tag ${m.brain === 'deep' ? 'deep' : ''}">${m.brain === 'deep' ? 'Claude' : 'Gemini'}</span>` +
-    (m.web ? '<span class="tag">Có tra web</span>' : (m.saved && m.saved.length) ? '' : '<span class="tag warn">Chưa đối chiếu nguồn</span>') +
+  h += '<div class="meta">' + `<span class="tag ${m.brain === 'deep' ? 'deep' : ''}">${m.brain === 'deep' ? 'Claude' : m.brain === 'live' ? 'Gemini giọng nói' : 'Gemini'}</span>` +
+    ((m.web || (m.srcs && m.srcs.length)) ? '<span class="tag">Có tra web</span>' : (m.saved && m.saved.length) ? '' : '<span class="tag warn">Chưa đối chiếu nguồn</span>') +
     `<button data-a="speak">Đọc</button><button data-a="task">Lưu thành việc</button><button data-a="copy">Chép</button></div>`;
   d.innerHTML = h;
   d.querySelectorAll('.meta button').forEach(b => b.onclick = () => {
@@ -517,9 +547,10 @@ function pickBrain(text){
 }
 async function ask(text, viaVoice){
   text = (text || '').trim(); if (!text || busy) return;
+  if (live && live.sendText(text)) return;
   const pick = pickBrain(text);
   if (!pick){ toast('Cần nhập khóa API trước.'); show('vset'); return; }
-  stopSpeak(); busy = true; lastVoice = !!viaVoice; $('send').disabled = true; $('mic').classList.add('wait'); $('michint').textContent = 'Đang trả lời…';
+  stopSpeak(); busy = true; lastVoice = !!viaVoice; $('send').disabled = true; 
   chat.push({ r: 'me', t: text }); saveChat(); renderChat();
   const tp = document.createElement('div'); tp.className = 'typing';
   tp.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span>' + (pick.brain === 'deep' ? 'Claude đang phân tích' : 'Gemini đang trả lời') + (S.web ? ', có tra cứu…' : '…') + '</span>';
@@ -534,7 +565,7 @@ async function ask(text, viaVoice){
   } catch (e){
     chat.push({ r: 'err', t: explain(e, pick.brain === 'deep' ? 'Claude' : 'Gemini') });
   }
-  busy = false; $('send').disabled = false; $('mic').classList.remove('wait'); $('michint').textContent = 'Chạm để nói'; saveChat(); renderChat();
+  busy = false; $('send').disabled = false; saveChat(); renderChat();
 }
 $('send').onclick = () => { const v = $('q').value; $('q').value = ''; grow(); ask(v, false); };
 function grow(){ const q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 132) + 'px'; }
@@ -543,79 +574,212 @@ $('q').addEventListener('focus', () => document.body.classList.add('kb'));
 $('q').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kb'), 150));
 $('newchat').onclick = () => { if (!chat.length) return; stopSpeak(); chat = []; saveChat(); renderChat(); show('vchat'); };
 
-// ---------- voice in: record 16 kHz WAV, transcribe with Gemini ----------
-let rec = null;
-async function startRec(){
-  if (!S.gkey){ toast('Nhận giọng nói cần khóa Gemini trong Cài đặt.'); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Máy này không cho phép dùng micro trong ứng dụng.'); return; }
-  stopSpeak();
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
-  catch (e){ toast('Chưa được cấp quyền micro.'); return; }
-  const AC = window.AudioContext || window.webkitAudioContext; const ctx = new AC();
-  const src = ctx.createMediaStreamSource(stream); const node = ctx.createScriptProcessor(4096, 1, 1);
-  const mute = ctx.createGain(); mute.gain.value = 0;
-  const chunks = [];
-  let spoken = false, lastLoud = 0;
-  node.onaudioprocess = ev => {
-    const d = ev.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
-    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
-    const now = Date.now();
-    if (Math.sqrt(sum / d.length) > 0.018){ spoken = true; lastLoud = now; }
-    if (!rec) return;
-    if (spoken && now - lastLoud > 1800) stopRec(true);              // finished speaking: send without a second tap
-    else if (!spoken && now - rec.t0 > 9000){ stopRec(false); toast('Tôi chưa nghe thấy gì. Chạm micro và nói lại.'); }
-  };
-  src.connect(node); node.connect(mute); mute.connect(ctx.destination);
-  const t0 = Date.now();
-  rec = { stream, ctx, node, src, chunks, t0, tick: setInterval(() => {
-    const s = Math.floor((Date.now() - t0) / 1000); $('recinfo').textContent = `Đang nghe… ${Math.floor(s / 60)}:${pad(s % 60)}`;
-    if (s >= 120) stopRec(true);
-  }, 300) };
-  $('mic').classList.add('rec'); $('recinfo').hidden = false; $('recinfo').textContent = 'Đang nghe…'; $('michint').textContent = 'Nói xong tôi tự gửi. Chạm để gửi ngay.';
-}
-async function stopRec(send){
-  if (!rec) return; const r = rec; rec = null; clearInterval(r.tick);
-  try { r.node.disconnect(); r.src.disconnect(); } catch (e) {}
-  r.stream.getTracks().forEach(t => t.stop());
-  const rate = r.ctx.sampleRate; try { r.ctx.close(); } catch (e) {}
-  $('mic').classList.remove('rec'); $('michint').textContent = 'Chạm để nói';
-  if (!send || Date.now() - r.t0 < 600){ $('recinfo').hidden = true; return; }
-  $('recinfo').textContent = 'Đang chuyển giọng nói thành chữ…';
-  try {
-    const text = await transcribe(wavBase64(r.chunks, rate));
-    $('recinfo').hidden = true;
-    if (!text) { toast('Tôi chưa nghe rõ. Anh/chị nói lại giúp.'); return; }
-    ask(text, true);
-  } catch (e){ $('recinfo').hidden = true; toast(explain(e, 'Gemini'), 5000); }
-}
-function wavBase64(chunks, rate){
-  let n = 0; for (const c of chunks) n += c.length;
-  const all = new Float32Array(n); let o = 0; for (const c of chunks){ all.set(c, o); o += c.length; }
-  const ratio = rate / 16000; const m = Math.floor(n / ratio); const pcm = new Int16Array(m);
-  for (let i = 0; i < m; i++){
-    const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio)); let s = 0;
-    for (let j = a; j < b; j++) s += all[j];
-    const v = Math.max(-1, Math.min(1, b > a ? s / (b - a) : 0)); pcm[i] = v < 0 ? v * 32768 : v * 32767;
+// ---------- voice: Gemini Live conversation (same engine as the other assistant apps) ----------
+function bufToB64(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToInt16(b64){ const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new Int16Array(u8.buffer, 0, u8.length >> 1); }
+const WORKLET = `
+class Mic extends AudioWorkletProcessor {
+  constructor(o){ super(); this.ratio = o.processorOptions.ratio; this.acc = 0; this.sum = 0; this.cnt = 0; this.out = new Int16Array(1600); this.n = 0; }
+  process(inputs){
+    const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
+    for (let i = 0; i < ch.length; i++){
+      this.sum += ch[i]; this.cnt++; this.acc += 1;
+      if (this.acc >= this.ratio){
+        this.acc -= this.ratio; let s = this.sum / this.cnt; this.sum = 0; this.cnt = 0;
+        s = Math.max(-1, Math.min(1, s)); this.out[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        if (this.n === this.out.length){ this.port.postMessage({ pcm: this.out.buffer }, [this.out.buffer]); this.out = new Int16Array(1600); this.n = 0; }
+      }
+    }
+    return true;
   }
-  const buf = new ArrayBuffer(44 + m * 2); const dv = new DataView(buf);
-  const w = (p, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); dv.setUint32(4, 36 + m * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, m * 2, true);
-  new Int16Array(buf, 44).set(pcm);
-  const u8 = new Uint8Array(buf); let bin = '';
-  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return btoa(bin);
 }
-async function transcribe(b64){
-  const body = { contents: [{ role: 'user', parts: [
-    { text: 'Chép lại chính xác lời nói tiếng Việt trong đoạn ghi âm (có thể lẫn thuật ngữ xây dựng, tên riêng, số liệu). Chỉ trả về nội dung đã chép, không thêm lời dẫn. Nếu không có lời nói, trả về chuỗi rỗng.' },
-    { inlineData: { mimeType: 'audio/wav', data: b64 } } ] }], generationConfig: { temperature: 0 } };
-  const data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) }, 60000);
-  const c = data && data.candidates && data.candidates[0];
-  return (c && c.content && c.content.parts ? c.content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('') : '').trim().replace(/^["“]|["”]$/g, '');
+registerProcessor('mic', Mic);`;
+
+function liveTools(withSearch){
+  const fns = [
+    { name: 'luu_viec', description: 'Lưu một việc cần làm hoặc lời nhắc cho người dùng.', parameters: { type: 'OBJECT', properties: {
+      title: { type: 'STRING', description: 'Tiêu đề ngắn của việc' },
+      due: { type: 'STRING', description: 'Thời hạn, giờ địa phương dạng YYYY-MM-DDTHH:mm; bỏ trống nếu không có' },
+      note: { type: 'STRING', description: 'Chi tiết thêm nếu có' } }, required: ['title'] } },
+    { name: 'xong_viec', description: 'Đánh dấu một việc trong danh sách là đã xong.', parameters: { type: 'OBJECT', properties: {
+      id: { type: 'STRING', description: 'Mã việc trong danh sách việc đang mở' } }, required: ['id'] } }
+  ];
+  if (S.ckey && S.brain !== 'fast') fns.push({ name: 'hoi_chuyen_sau', description: 'Chuyển câu hỏi khó (hợp đồng, pháp lý, tranh chấp, chi phí, soạn văn bản dài) cho chuyên gia phân tích sâu có tra cứu văn bản pháp luật. Kết quả đầy đủ sẽ hiện trên màn hình người dùng.', parameters: { type: 'OBJECT', properties: {
+    cau_hoi: { type: 'STRING', description: 'Câu hỏi đầy đủ, kèm bối cảnh người dùng đã nói' } }, required: ['cau_hoi'] } });
+  const t = [{ functionDeclarations: fns }];
+  if (withSearch) t.unshift({ googleSearch: {} });
+  return t;
 }
-$('mic').onclick = () => { if (busy) return; if (rec) stopRec(true); else startRec(); };
+
+let live = null;
+function setVoice(state, text, hint){
+  const st = $('vstat'); st.textContent = text || ''; st.className = state === 'listen' ? 'listen' : state === 'speak' ? 'speak' : state === 'err' ? 'err' : '';
+  const on = state !== 'off' && state !== 'err';
+  $('mic').classList.toggle('on', on && state !== 'connecting'); $('mic').classList.toggle('busy', state === 'connecting');
+  $('micT').textContent = on ? 'Dừng' : 'Nói'; $('mic').setAttribute('aria-label', on ? 'Dừng' : 'Nói');
+  $('michint').textContent = hint !== undefined ? hint : (on ? 'Cứ nói tự nhiên, có thể nói chen khi trợ lý đang nói.' : 'Bấm Nói rồi trò chuyện tự nhiên. Bấm Dừng khi xong.');
+}
+
+class Live {
+  constructor(){ this.sources = new Set(); this.nextTime = 0; this.closed = false; this.handle = null; this.everReady = false; this.retries = 0;
+    this.search = S.web; this.heard = ''; this.said = ''; this.srcs = []; this.pending = 0; }
+  async start(){
+    setVoice('connecting', 'Đang kết nối…', '');
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.inCtx = new AC({ sampleRate: 16000 }); this.outCtx = new AC({ sampleRate: 24000 });
+    await this.inCtx.resume(); await this.outCtx.resume();
+    await this.inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
+    this.node = new AudioWorkletNode(this.inCtx, 'mic', { processorOptions: { ratio: this.inCtx.sampleRate / 16000 } });
+    this.node.port.onmessage = e => this.onMic(e.data);
+    this.inCtx.createMediaStreamSource(this.stream).connect(this.node);
+    bridge('keepAwake', true);
+    try { this.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    this.connect();
+  }
+  connect(){
+    this.ready = false;
+    const ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(S.gkey));
+    this.ws = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ setup: {
+      model: 'models/' + (S.lmodel || 'gemini-3.8-live'),
+      generationConfig: { responseModalities: ['AUDIO'] },
+      systemInstruction: { parts: [{ text: systemPrompt(this.search, true) }] },
+      tools: liveTools(this.search),
+      inputAudioTranscription: {}, outputAudioTranscription: {},
+      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 900 } },
+      contextWindowCompression: { slidingWindow: {} },
+      sessionResumption: this.handle ? { handle: this.handle } : {}
+    } }));
+    ws.onmessage = async e => { let t = e.data; if (t instanceof Blob) t = await t.text(); let m; try { m = JSON.parse(t); } catch (x) { return; } this.onServer(m); };
+    ws.onclose = ev => {
+      if (this.closed || ws !== this.ws) return;
+      if (!this.everReady && this.search && ev.code !== 1008 && !/key|permission|quota/i.test(ev.reason || '')){ this.search = false; this.connect(); return; }   // search tool not accepted: go on without it
+      if (this.everReady && this.retries < 3 && ev.code !== 1008){
+        this.retries++; this.stopPlayback(); setVoice('connecting', 'Đang nối lại…', 'Mạng chập chờn, chờ vài giây.');
+        setTimeout(() => { if (!this.closed) this.connect(); }, 1200 * this.retries); return;
+      }
+      this.stop(liveError(ev));
+    };
+  }
+  onMic({ pcm }){ if (this.ready && this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: bufToB64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); }
+  onServer(msg){
+    if (msg.setupComplete){
+      this.ready = true;
+      if (!this.everReady){ this.everReady = true; setVoice('listen', 'Đang nghe'); }
+      else { setVoice('listen', 'Đã nối lại'); }
+      return;
+    }
+    if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.resumable && msg.sessionResumptionUpdate.newHandle) this.handle = msg.sessionResumptionUpdate.newHandle;
+    if (msg.goAway) return;
+    if (msg.toolCall) this.onTools(msg.toolCall.functionCalls || []);
+    const sc = msg.serverContent; if (!sc) return;
+    if (sc.interrupted){ this.stopPlayback(); this.commitAi(); }
+    if (sc.inputTranscription && sc.inputTranscription.text){ if (this.said) this.commitAi(); this.heard += sc.inputTranscription.text; liveBubble('me', this.heard); this.retries = 0; }
+    if (sc.modelTurn && sc.modelTurn.parts) for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data && String(p.inlineData.mimeType || 'audio').startsWith('audio')) this.play(p.inlineData.data);
+    const gm = sc.groundingMetadata;
+    if (gm && gm.groundingChunks) for (const ch of gm.groundingChunks) if (ch.web && ch.web.uri) this.srcs.push({ url: ch.web.uri, title: ch.web.title || ch.web.uri });
+    if (sc.outputTranscription && sc.outputTranscription.text){ this.commitMe(); this.said += sc.outputTranscription.text; liveBubble('ai', this.said); }
+    if (sc.turnComplete){ this.commitMe(); this.commitAi(); }
+  }
+  commitMe(){ const t = this.heard.trim(); this.heard = ''; if (!t) return; chat.push({ r: 'me', t }); saveChat(); renderChat(); }
+  commitAi(){
+    const t = this.said.trim(); this.said = ''; const srcs = dedupe(this.srcs); this.srcs = []; const saved = this.saved || []; this.saved = [];
+    if (!t && !saved.length) return;
+    chat.push({ r: 'ai', t: t || 'Tôi đã ghi nhận.', brain: 'live', srcs, web: srcs.length > 0, saved }); saveChat(); renderChat();
+  }
+  async onTools(calls){
+    const out = [];
+    for (const fc of calls){
+      const a = fc.args || {}; let response;
+      if (fc.name === 'luu_viec'){
+        const r = applyActions([{ action: 'add', title: a.title, due: a.due, note: a.note }]);
+        (this.saved = this.saved || []).push(...r); response = r.length ? { ket_qua: r[0] } : { loi: 'Thiếu tiêu đề việc' };
+        if (r.length) askNotify();
+      } else if (fc.name === 'xong_viec'){
+        const r = applyActions([{ action: 'done', id: a.id }]); (this.saved = this.saved || []).push(...r);
+        response = r.length ? { ket_qua: r[0] } : { loi: 'Không tìm thấy việc có mã này' };
+      } else if (fc.name === 'hoi_chuyen_sau'){
+        response = await this.deep(String(a.cau_hoi || ''));
+      } else response = { loi: 'Không có công cụ này' };
+      out.push({ id: fc.id, name: fc.name, response });
+    }
+    if (!this.closed && this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: out } }));
+  }
+  async deep(q){
+    this.commitMe(); this.commitAi();
+    setVoice('speak', 'Claude đang phân tích…', 'Có thể mất 10 đến 40 giây.');
+    const tp = document.createElement('div'); tp.className = 'typing'; tp.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span>Claude đang phân tích, có tra cứu…</span>';
+    $('msgs').appendChild(tp); $('msgs').scrollTop = $('msgs').scrollHeight;
+    try {
+      const msgs = history(); if (!msgs.length || msgs[msgs.length - 1].role !== 'user') msgs.push({ role: 'user', text: q }); else msgs[msgs.length - 1].text += '\n\n(Câu hỏi đầy đủ: ' + q + ')';
+      const r = await askClaude(msgs, S.web);
+      const { clean, acts } = extractActions(r.text); const saved = applyActions(acts);
+      chat.push({ r: 'ai', t: clean || r.text, brain: 'deep', srcs: r.srcs, web: r.web, saved }); saveChat(); renderChat();
+      if (!this.closed) setVoice('listen', 'Đang nghe');
+      return { ket_qua: plain(clean || r.text).slice(0, 3000), huong_dan: 'Nói tóm tắt kết luận chính và việc cần làm trong vài câu. Nói rằng chi tiết và nguồn đã hiện trên màn hình. Không đọc địa chỉ web.' };
+    } catch (e){
+      tp.remove(); if (!this.closed) setVoice('listen', 'Đang nghe');
+      return { loi: explain(e, 'Claude'), huong_dan: 'Báo ngắn gọn là chưa tra cứu chuyên sâu được, rồi tự trả lời theo hiểu biết và nói rõ cần kiểm tra lại căn cứ.' };
+    }
+  }
+  play(b64){
+    const i16 = b64ToInt16(b64); const f = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
+    const buf = this.outCtx.createBuffer(1, f.length, 24000); buf.copyToChannel(f, 0);
+    const s = this.outCtx.createBufferSource(); s.buffer = buf; s.connect(this.outCtx.destination);
+    this.nextTime = Math.max(this.nextTime, this.outCtx.currentTime + 0.03); s.start(this.nextTime); this.nextTime += buf.duration;
+    this.sources.add(s); if (this.sources.size === 1) setVoice('speak', 'Trợ lý đang nói');
+    s.onended = () => { this.sources.delete(s); if (!this.sources.size && !this.closed) setVoice('listen', 'Đang nghe'); };
+  }
+  stopPlayback(){ this.sources.forEach(s => { try { s.onended = null; s.stop(); } catch (e) {} }); this.sources.clear(); this.nextTime = 0; if (!this.closed && this.ready) setVoice('listen', 'Đang nghe'); }
+  sendText(t){
+    if (!(this.ws && this.ws.readyState === 1 && this.ready)) return false;
+    this.stopPlayback(); this.commitAi(); chat.push({ r: 'me', t }); saveChat(); renderChat();
+    this.ws.send(JSON.stringify({ realtimeInput: { text: t } })); return true;
+  }
+  stop(reason){
+    if (this.closed) return; this.closed = true;
+    this.commitMe(); this.commitAi();
+    try { this.ws && this.ws.close(); } catch (e) {}
+    try { this.node && this.node.disconnect(); } catch (e) {}
+    try { this.stream && this.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    this.sources.forEach(s => { try { s.onended = null; s.stop(); } catch (e) {} }); this.sources.clear();
+    try { this.inCtx && this.inCtx.close(); this.outCtx && this.outCtx.close(); } catch (e) {}
+    try { this.lock && this.lock.release(); } catch (e) {}
+    bridge('keepAwake', false);
+    live = null; liveBubble(null);
+    if (reason) setVoice('err', reason, 'Bấm Nói để thử lại.'); else setVoice('off', '');
+  }
+}
+function liveError(ev){
+  const r = String(ev.reason || '');
+  if (/API key|permission|unauthori/i.test(r)) return 'Khóa API Gemini không hợp lệ.';
+  if (/quota|exhausted|rate/i.test(r)) return 'Gemini báo hết lượt giọng nói miễn phí hôm nay.';
+  if (/not found|not supported|model/i.test(r)) return 'Không dùng được mẫu giọng nói "' + S.lmodel + '". Kiểm tra trong Cài đặt.';
+  return 'Mất kết nối giọng nói' + (r ? ': ' + r : '.');
+}
+let liveEls = {};
+function liveBubble(who, text){
+  if (!who){ Object.values(liveEls).forEach(e => e.remove()); liveEls = {}; return; }
+  const box = $('msgs'); const emp = box.querySelector('.empty'); if (emp) emp.remove();
+  let el = liveEls[who];
+  if (!el || !el.isConnected){ el = document.createElement('div'); el.className = 'msg live ' + (who === 'me' ? 'me' : 'ai'); liveEls[who] = el; box.appendChild(el); }
+  el.textContent = text.trim(); box.scrollTop = box.scrollHeight;
+}
+async function startLive(){
+  if (live) return;
+  if (!S.gkey){ toast('Giọng nói cần khóa Gemini trong Cài đặt.'); show('vset'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioWorkletNode){ setVoice('err', 'Máy chưa hỗ trợ giọng nói', 'Cập nhật "Android System WebView" trong CH Play rồi mở lại app.'); return; }
+  stopSpeak(); live = new Live();
+  try { await live.start(); }
+  catch (e){
+    const l = live; live = null; if (l){ l.closed = true; try { l.stream && l.stream.getTracks().forEach(t => t.stop()); } catch (x) {} }
+    bridge('keepAwake', false);
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    setVoice('err', denied ? 'Chưa có quyền micro' : 'Không bật được micro', denied ? 'Cho phép app dùng micro rồi bấm Nói lại.' : String(e && e.message || e));
+  }
+}
+$('mic').onclick = () => { if (live) live.stop(); else startLive(); };
 
 // ---------- voice out ----------
 function speak(t){
@@ -751,13 +915,13 @@ function fillModels(sel, list, cur){
   sel.innerHTML = ids.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join(''); sel.value = cur;
 }
 function renderSettings(){
-  $('gkey').value = S.gkey; $('ckey').value = S.ckey; $('obrain').value = S.brain; $('oweb').checked = S.web; $('ospeak').checked = S.speak; $('octx').value = S.ctx;
+  $('gkey').value = S.gkey; $('ckey').value = S.ckey; $('obrain').value = S.brain; $('lmodel').value = S.lmodel; $('oweb').checked = S.web; $('ospeak').checked = S.speak; $('octx').value = S.ctx;
   fillModels($('gmodel'), gmodels, S.gmodel); fillModels($('cmodel'), cmodels, S.cmodel);
   notifCard(); $('ver').textContent = NATIVE ? 'Bản Android ' + nativeVersion() : 'Bản web';
 }
 const bind = (id, key, ev, get) => $(id).addEventListener(ev, () => { S[key] = get($(id)); saveS(); });
 bind('gkey', 'gkey', 'change', e => e.value.trim()); bind('ckey', 'ckey', 'change', e => e.value.trim());
-bind('gmodel', 'gmodel', 'change', e => e.value); bind('cmodel', 'cmodel', 'change', e => e.value);
+bind('gmodel', 'gmodel', 'change', e => e.value); bind('lmodel', 'lmodel', 'change', e => e.value.trim() || 'gemini-3.8-live'); bind('cmodel', 'cmodel', 'change', e => e.value);
 bind('obrain', 'brain', 'change', e => e.value); bind('oweb', 'web', 'change', e => e.checked); bind('ospeak', 'speak', 'change', e => e.checked); bind('octx', 'ctx', 'change', e => e.value);
 function hint(id, msg, cls){ const el = $(id); el.textContent = msg; el.className = 'hint ' + (cls || ''); }
 $('gtest').onclick = async () => {
@@ -765,7 +929,7 @@ $('gtest').onclick = async () => {
   hint('ghint', 'Đang kiểm tra…');
   try {
     const d = await jfetch(G + 'models?pageSize=200', { headers: gHead() }, 30000);
-    gmodels = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/image|tts|live|audio|embed|robotics|computer/i.test(m.name))
+    gmodels = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/image|tts|live|native-audio|embed|robotics|computer/i.test(m.name))
       .map(m => ({ id: m.name.replace(/^models\//, ''), name: m.displayName || m.name })).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
     LS.set('qlda_gmodels', gmodels);
     if (gmodels.length && !gmodels.some(m => m.id === S.gmodel)){ const f = gmodels.find(m => /flash/i.test(m.id) && !/lite|preview|exp/i.test(m.id)) || gmodels.find(m => /flash/i.test(m.id)) || gmodels[0]; S.gmodel = f.id; saveS(); }
@@ -816,14 +980,14 @@ function show(v){
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 window.onAndroidBack = () => {
   if (!$('shade').hidden){ closeSheet(); return true; }
-  if (rec){ stopRec(false); return true; }
+  if (live){ live.stop(); return true; }
   if ($('vchat').hidden){ show('vchat'); return true; }
   return false;
 };
 window.onReminderOpen = id => { show('vtask'); const t = tasks.find(x => x.id === id); if (t) editTask(t); };
 
 // ---------- start ----------
-badge(); syncReminders(); show('vchat'); checkDue();
+badge(); syncReminders(); show('vchat'); checkDue(); setVoice('off', '');
 if (!S.gkey && !S.ckey) setTimeout(() => toast('Bắt đầu bằng cách nhập khóa API trong Cài đặt.', 5000), 600);
 })();
 </script>
