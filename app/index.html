@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10202b">
+<title>Trợ lý QLDA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trợ lý QLDA">
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#ffffff; --line:#ddd6c8; --ink:#17232b; --mute:#63707a;
+    --brand:#10202b; --brandInk:#f4f1ea; --accent:#c8641b; --accentInk:#fff;
+    --deep:#1f5d8c; --ok:#2c7a4b; --err:#b3261e; --warn:#a4660a; --chip:#ebe5d8;
+    --me:#10202b; --meInk:#f4f1ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e161c; --panel:#17222b; --line:#2a3944; --ink:#eef1f3; --mute:#93a1ac;
+      --brand:#0a1218; --brandInk:#eef1f3; --accent:#e58a3c; --accentInk:#1a1206;
+      --deep:#6fb1e0; --ok:#5fc48a; --err:#ff8a80; --warn:#f0b452; --chip:#22303b;
+      --me:#27465c; --meInk:#f1f6f9;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  [hidden]{display:none !important}
+
+  header{flex:none;background:var(--brand);color:var(--brandInk);
+    padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;font-weight:700;margin:0;flex:1;letter-spacing:.01em}
+  header h1 small{display:block;font-size:12px;font-weight:500;opacity:.7;margin-top:1px}
+  .seg{display:flex;background:rgba(255,255,255,.12);border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;color:inherit;font-size:13px;font-weight:600;padding:7px 10px;border-radius:8px;opacity:.75}
+  .seg button.on{background:var(--accent);color:var(--accentInk);opacity:1}
+
+  .view{flex:1;min-height:0;display:flex;flex-direction:column}
+  /* ---------- chat ---------- */
+  #msgs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px 6px;display:flex;flex-direction:column;gap:12px}
+  .empty{margin:auto 0;padding:8px 6px}
+  .empty h2{font-size:22px;line-height:1.25;margin:0 0 6px}
+  .empty p{color:var(--mute);font-size:15px;line-height:1.5;margin:0 0 14px}
+  .sugs{display:flex;flex-direction:column;gap:8px}
+  .sugs button{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.35}
+  .msg{max-width:92%;border-radius:16px;padding:10px 13px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+  .msg.me{align-self:flex-end;background:var(--me);color:var(--meInk);border-bottom-right-radius:5px;white-space:pre-wrap}
+  .msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:5px;max-width:100%}
+  .msg.err{align-self:stretch;background:none;border:1px solid var(--err);color:var(--err);font-size:15px}
+  .msg.ai h3,.msg.ai h4{font-size:16px;margin:12px 0 4px}
+  .msg.ai h3:first-child,.msg.ai h4:first-child,.msg.ai p:first-child{margin-top:0}
+  .msg.ai p{margin:8px 0}
+  .msg.ai ul,.msg.ai ol{margin:6px 0;padding-left:22px}
+  .msg.ai li{margin:3px 0}
+  .msg.ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--chip);padding:1px 5px;border-radius:5px}
+  .msg.ai a{color:var(--deep)}
+  .tblwrap{overflow-x:auto;margin:8px 0}
+  .msg.ai table{border-collapse:collapse;font-size:14px;min-width:100%}
+  .msg.ai th,.msg.ai td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+  .msg.ai th{background:var(--chip)}
+  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+  .tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--chip);color:var(--mute)}
+  .tag.deep{color:var(--deep)} .tag.warn{color:var(--warn)}
+  .meta button{border:1px solid var(--line);background:none;border-radius:999px;font-size:13px;padding:5px 11px}
+  .srcs{margin-top:8px;font-size:13px;line-height:1.45}
+  .srcs summary{color:var(--mute);font-weight:600;cursor:pointer;padding:4px 0}
+  .srcs a{display:block;color:var(--deep);padding:4px 0;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .saved{margin-top:8px;border-left:3px solid var(--ok);background:var(--chip);border-radius:0 10px 10px 0;padding:8px 10px;font-size:14px}
+  .saved b{color:var(--ok)}
+  .typing{align-self:flex-start;color:var(--mute);font-size:15px;padding:4px 6px;display:flex;align-items:center;gap:8px}
+  .dots{display:inline-flex;gap:4px}
+  .dots i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:bl 1.2s infinite}
+  .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+  @keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  #bar{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+  #opts{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  #opts select{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 8px;font-size:14px}
+  #brain{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+  #brain button{border:0;background:var(--bg);padding:8px 11px;font-size:14px;font-weight:600;color:var(--mute)}
+  #brain button.on{background:var(--brand);color:var(--brandInk)}
+  #brain button.on[data-b="deep"]{background:var(--deep);color:#fff}
+  #row{display:flex;align-items:flex-end;gap:8px}
+  #q{flex:1;min-width:0;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:11px 12px;font-size:16px;line-height:1.35;max-height:132px;outline:none}
+  #q:focus{border-color:var(--accent)}
+  .rbtn{flex:none;width:48px;height:48px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center}
+  .rbtn svg{width:24px;height:24px;fill:currentColor}
+  #mic{background:var(--chip);color:var(--ink)}
+  #mic.rec{background:var(--err);color:#fff;animation:pulse 1.4s infinite}
+  #send{background:var(--accent);color:var(--accentInk)}
+  #send:disabled{opacity:.45}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.5)}70%{box-shadow:0 0 0 14px rgba(179,38,30,0)}100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}}
+  #recinfo{font-size:14px;color:var(--err);font-weight:600;padding:0 4px 8px}
+
+  /* ---------- tasks ---------- */
+  #filters{flex:none;display:flex;gap:6px;padding:12px 12px 4px;overflow-x:auto}
+  #filters button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 13px;font-size:14px;font-weight:600;color:var(--mute)}
+  #filters button.on{background:var(--brand);color:var(--brandInk);border-color:var(--brand)}
+  #tlist{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 12px 90px;display:flex;flex-direction:column;gap:8px}
+  .task{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;display:grid;grid-template-columns:30px 1fr;gap:2px 8px}
+  .task .ck{grid-row:1 / span 3;width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);background:none;margin-top:1px;color:transparent;font-size:16px;font-weight:700;padding:0;line-height:1}
+  .task.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+  .task .tt{font-size:16px;font-weight:600;line-height:1.35;background:none;border:0;text-align:left;padding:0}
+  .task.done .tt{text-decoration:line-through;color:var(--mute);font-weight:500}
+  .task .tn{font-size:14px;color:var(--mute);line-height:1.4;white-space:pre-wrap}
+  .task .td{font-size:13px;font-weight:600;color:var(--mute)}
+  .task .td.late{color:var(--err)} .task .td.today{color:var(--accent)}
+  .none{margin:auto;color:var(--mute);text-align:center;font-size:15px;line-height:1.5;padding:30px}
+  #fab{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accentInk);font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+
+  /* ---------- settings ---------- */
+  #vset{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 30px;display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--mute)}
+  label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+  .inp{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+  .inp:focus{border-color:var(--accent)}
+  textarea.inp{min-height:92px;resize:vertical;line-height:1.4}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600}
+  .btn.pri{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+  .btn.danger{color:var(--err);border-color:var(--err);background:none}
+  .hint{font-size:13px;color:var(--mute);margin-top:6px;line-height:1.4}
+  .hint.ok{color:var(--ok)} .hint.bad{color:var(--err)}
+  .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;padding:6px 0;color:var(--ink);font-weight:500;margin:0}
+  .sw input{width:22px;height:22px;accent-color:var(--accent)}
+
+  nav{flex:none;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+  nav button{flex:1;border:0;background:none;padding:9px 4px 8px;font-size:12px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+  nav button svg{width:23px;height:23px;fill:currentColor}
+  nav button.on{color:var(--accent)}
+  #badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--err);color:#fff;font-size:11px;min-width:17px;height:17px;border-radius:9px;padding:0 4px;line-height:17px}
+  body.kb nav{display:none}
+
+  /* ---------- sheet + toast ---------- */
+  #shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end}
+  #sheet{background:var(--panel);width:100%;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+  #sheet h2{margin:0 0 4px;font-size:18px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:40;background:var(--brand);color:var(--brandInk);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  #alarm{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:41;background:var(--accent);color:var(--accentInk);border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #alarm b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+  #alarm span{display:block;font-size:17px;font-weight:700;margin:3px 0 10px;line-height:1.3}
+  #alarm button{border:0;border-radius:9px;padding:9px 13px;font-size:14px;font-weight:700;background:rgba(0,0,0,.2);color:inherit;margin-right:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Trợ lý QLDA<small id="sub">Quản lý dự án xây dựng</small></h1>
+  <button class="seg" id="newchat" style="border:0;color:inherit;padding:8px 12px;font-size:13px;font-weight:600">Cuộc mới</button>
+</header>
+
+<!-- chat -->
+<section class="view" id="vchat">
+  <div id="msgs"></div>
+  <div id="bar">
+    <div id="recinfo" hidden></div>
+    <div id="opts">
+      <div id="brain">
+        <button data-b="fast">Nhanh</button>
+        <button data-b="deep">Chuyên sâu</button>
+      </div>
+      <select id="role" aria-label="Vai trò">
+        <option value="auto">Vai trò: tự động</option>
+        <option value="thuky">Thư ký, trợ lý</option>
+        <option value="luatsu">Luật sư xây dựng</option>
+        <option value="chuyengia">Chuyên gia QLDA</option>
+      </select>
+    </div>
+    <div id="row">
+      <button class="rbtn" id="mic" aria-label="Nói"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.08A7 7 0 0 0 19 11z"/></svg></button>
+      <textarea id="q" rows="1" placeholder="Hỏi hoặc giao việc…"></textarea>
+      <button class="rbtn" id="send" aria-label="Gửi"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3 10l12 2-12 2z"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<!-- tasks -->
+<section class="view" id="vtask" hidden>
+  <div id="filters">
+    <button data-f="open">Cần làm</button>
+    <button data-f="today">Hôm nay</button>
+    <button data-f="late">Quá hạn</button>
+    <button data-f="done">Đã xong</button>
+  </div>
+  <div id="tlist"></div>
+  <button id="fab" aria-label="Thêm việc">+</button>
+</section>
+
+<!-- settings -->
+<section class="view" id="vset" hidden>
+  <div class="card">
+    <h3>Bộ não nhanh: Gemini</h3>
+    <p>Dùng cho hỏi nhanh, nhận giọng nói và giao việc. Lấy khóa miễn phí tại Google AI Studio.</p>
+    <label for="gkey">Khóa API Gemini</label>
+    <input class="inp" id="gkey" type="password" autocomplete="off" placeholder="AIza…">
+    <label for="gmodel">Mẫu Gemini</label>
+    <select class="inp" id="gmodel"></select>
+    <div class="btns">
+      <button class="btn" id="gtest">Kiểm tra khóa</button>
+      <button class="btn" data-url="https://aistudio.google.com/apikey">Lấy khóa</button>
+    </div>
+    <div class="hint" id="ghint"></div>
+  </div>
+  <div class="card">
+    <h3>Bộ não chuyên sâu: Claude</h3>
+    <p>Dùng cho phân tích hợp đồng, pháp lý, tranh chấp, phát sinh. Trả phí theo lượng dùng tại Claude Console.</p>
+    <label for="ckey">Khóa API Claude</label>
+    <input class="inp" id="ckey" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <label for="cmodel">Mẫu Claude</label>
+    <select class="inp" id="cmodel"></select>
+    <div class="btns">
+      <button class="btn" id="ctest">Kiểm tra khóa</button>
+      <button class="btn" data-url="https://platform.claude.com/settings/keys">Lấy khóa</button>
+    </div>
+    <div class="hint" id="chint"></div>
+  </div>
+  <div class="card">
+    <h3>Cách trả lời</h3>
+    <label class="sw">Tra cứu web và trích nguồn <input type="checkbox" id="oweb"></label>
+    <label class="sw">Tự đọc câu trả lời khi hỏi bằng giọng nói <input type="checkbox" id="ospeak"></label>
+    <label for="octx">Bối cảnh công việc của anh/chị</label>
+    <textarea class="inp" id="octx" placeholder="Ví dụ: Tôi là giám sát của chủ đầu tư, phụ trách thi công hiện trường khu thấp tầng. Hợp đồng trọn gói, nhà thầu chính là…"></textarea>
+    <div class="hint">Trợ lý sẽ dùng thông tin này trong mọi câu trả lời.</div>
+  </div>
+  <div class="card" id="notifCard">
+    <h3>Nhắc việc</h3>
+    <p id="notifText"></p>
+    <div class="btns"><button class="btn" id="notifBtn">Bật thông báo</button></div>
+  </div>
+  <div class="card">
+    <h3>Dữ liệu</h3>
+    <p>Khóa API, hội thoại và công việc chỉ lưu trên máy này.</p>
+    <div class="btns">
+      <button class="btn" id="exp">Sao lưu</button>
+      <button class="btn" id="imp">Khôi phục</button>
+      <button class="btn danger" id="wipe">Xóa hội thoại</button>
+    </div>
+    <div class="hint" id="ver"></div>
+  </div>
+</section>
+
+<nav>
+  <button data-v="vchat" class="on"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Hỏi đáp</button>
+  <button data-v="vtask"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Công việc<span id="badge" hidden></span></button>
+  <button data-v="vset"><svg viewBox="0 0 24 24"><path d="M3 6h10v2H3zm14 0h4v2h-4zm-3-2h2v6h-2zM3 16h4v2H3zm8 0h10v2H11zm-3-2h2v6H8zM3 11h7v2H3zm11 0h7v2h-7z"/></svg>Cài đặt</button>
+</nav>
+
+<div id="shade" hidden><div id="sheet"></div></div>
+<div id="toast" hidden></div>
+<div id="alarm" hidden><b>Nhắc việc</b><span id="alarmT"></span><button id="alarmDone">Đã xong</button><button id="alarmLater">Nhắc lại 15 phút</button><button id="alarmX">Đóng</button></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const NATIVE = !!window.AndroidBridge;
+// returns true when the native method exists and was called (void Java methods return undefined)
+const bridge = (fn, ...a) => { try { if (NATIVE && typeof AndroidBridge[fn] === 'function') { AndroidBridge[fn](...a); return true; } } catch (e) {} return false; };
+const nativeVersion = () => { try { return NATIVE && AndroidBridge.version ? AndroidBridge.version() : ''; } catch (e) { return ''; } };
+
+// ---------- storage ----------
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const DEF = { gkey:'', gmodel:'gemini-3.8-flash', ckey:'', cmodel:'claude-sonnet-5-5', web:true, speak:true, ctx:'', brain:'fast', role:'auto' };
+let S = Object.assign({}, DEF, LS.get('qlda_settings', {}));
+let chat = LS.get('qlda_chat', []);          // {r:'me'|'ai'|'err', t, brain, srcs, saved, web}
+let tasks = LS.get('qlda_tasks', []);        // {id,title,note,due,lead,done,fired,created}
+let gmodels = LS.get('qlda_gmodels', []);
+let cmodels = LS.get('qlda_cmodels', []);
+const saveS = () => LS.set('qlda_settings', S);
+const saveChat = () => LS.set('qlda_chat', chat.slice(-80));
+const saveTasks = () => { LS.set('qlda_tasks', tasks); syncReminders(); badge(); };
+
+// ---------- helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const localISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const DOW = ['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
+function parseDue(s){ if (!s) return null; const d = new Date(s.length === 10 ? s + 'T08:00' : s); return isNaN(d) ? null : d; }
+function sameDay(a, b){ return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+function fmtDue(d){
+  const now = new Date(); const tm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const tom = new Date(now); tom.setDate(now.getDate() + 1);
+  if (sameDay(d, now)) return `Hôm nay ${tm}`;
+  if (sameDay(d, tom)) return `Ngày mai ${tm}`;
+  return `${DOW[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}${d.getFullYear() !== now.getFullYear() ? '/' + d.getFullYear() : ''} ${tm}`;
+}
+const remindAt = t => { const d = parseDue(t.due); return d ? d.getTime() - (t.lead || 0) * 60000 : null; };
+let toastTimer = 0;
+function toast(msg, ms){ const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 3200); }
+function openUrl(url){ if (!bridge('openUrl', url)) window.open(url, '_blank', 'noopener'); }
+
+// ---------- markdown (small, safe) ----------
+function inline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" data-ext="1">$1</a>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  s = s.replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>');
+  return s;
+}
+function md(src){
+  const lines = String(src).replace(/\r/g, '').split('\n'); let out = '', i = 0, para = [];
+  const flush = () => { if (para.length){ out += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  while (i < lines.length){
+    const l = lines[i];
+    if (!l.trim()){ flush(); i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))){ flush(); out += `<${m[1].length <= 2 ? 'h3' : 'h4'}>${inline(m[2])}</${m[1].length <= 2 ? 'h3' : 'h4'}>`; i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]) && lines[i+1].includes('-')){
+      flush(); let h = '<div class="tblwrap"><table><tr>' + cells(l).map(c => `<th>${inline(c)}</th>`).join('') + '</tr>'; i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])){ h += '<tr>' + cells(lines[i]).map(c => `<td>${inline(c)}</td>`).join('') + '</tr>'; i++; }
+      out += h + '</table></div>'; continue;
+    }
+    if (/^\s*([-*•]|\d+[.)])\s+/.test(l)){
+      flush(); const ord = /^\s*\d+[.)]\s+/.test(l); out += ord ? '<ol>' : '<ul>';
+      while (i < lines.length && /^\s*([-*•]|\d+[.)])\s+/.test(lines[i])){
+        let item = lines[i].replace(/^\s*([-*•]|\d+[.)])\s+/, ''); i++;
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*•]|\d+[.)])\s+/.test(lines[i])){ item += ' ' + lines[i].trim(); i++; }
+        out += '<li>' + inline(item) + '</li>';
+      }
+      out += ord ? '</ol>' : '</ul>'; continue;
+    }
+    para.push(l); i++;
+  }
+  flush(); return out;
+}
+const plain = s => String(s).replace(/```[\s\S]*?```/g, ' ').replace(/[#*`|>_]/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+
+// ---------- prompt ----------
+const ROLE = {
+  auto: 'Tự chọn vai phù hợp nhất với câu hỏi: thư ký, luật sư xây dựng hoặc chuyên gia quản lý dự án.',
+  thuky: 'Đóng vai thư ký, trợ lý điều hành: ghi nhận, sắp xếp, nhắc việc, soạn thảo công văn, biên bản, email, báo cáo ngắn gọn và đúng thể thức.',
+  luatsu: 'Đóng vai luật sư chuyên về xây dựng và hợp đồng: phân tích quyền, nghĩa vụ, rủi ro, căn cứ pháp lý và hướng xử lý; nêu rõ điều khoản áp dụng và điểm còn tranh luận.',
+  chuyengia: 'Đóng vai chuyên gia quản lý dự án xây dựng nhiều năm kinh nghiệm: tiến độ, chất lượng, chi phí, khối lượng, an toàn, nghiệm thu, thanh quyết toán, quản lý nhà thầu.'
+};
+function systemPrompt(useWeb){
+  const now = new Date();
+  const open = tasks.filter(t => !t.done).slice(0, 40).map(t => `- [${t.id}] ${t.title}${t.due ? ' | hạn ' + t.due : ''}${t.note ? ' | ' + t.note.slice(0, 80) : ''}`).join('\n');
+  return `Bạn là "Trợ lý QLDA", trợ lý cá nhân bằng tiếng Việt cho người làm quản lý dự án đầu tư xây dựng tại Việt Nam. Bạn kết hợp vai trò thư ký, luật sư xây dựng và chuyên gia quản lý dự án.
+${ROLE[S.role] || ROLE.auto}
+
+Thời điểm hiện tại: ${DOW[now.getDay()]}, ${localISO(now)} (giờ Việt Nam).
+${S.ctx.trim() ? 'Bối cảnh người dùng: ' + S.ctx.trim() + '\n' : ''}
+CÁCH TRẢ LỜI
+- Trả lời thẳng vào kết luận trước, sau đó mới nêu căn cứ và việc cần làm. Ngắn gọn, đọc được trên điện thoại. Dùng gạch đầu dòng khi liệt kê.
+- Với câu hỏi chuyên môn: nêu cách xử lý thực tế tại công trường và hồ sơ cần lập, không chỉ lý thuyết.
+- Xưng "tôi", gọi người dùng là "anh/chị".
+
+ĐỘ CHÍNH XÁC PHÁP LÝ
+- Pháp luật xây dựng Việt Nam thay đổi thường xuyên (luật, nghị định, thông tư, quy chuẩn, tiêu chuẩn). ${useWeb ? 'Hãy tra cứu web để xác định văn bản đang có hiệu lực tại thời điểm hiện tại trước khi trích dẫn, ưu tiên nguồn chính thống (cổng thông tin Chính phủ, Bộ Xây dựng, cơ sở dữ liệu văn bản pháp luật).' : 'Bạn đang KHÔNG tra cứu được web, nên phải nói rõ thông tin dựa trên kiến thức sẵn có và có thể đã bị sửa đổi, thay thế.'}
+- Chỉ ghi số hiệu văn bản, điều, khoản khi bạn đã thấy trong nguồn tra cứu. Nếu không chắc, nói rõ "cần kiểm tra lại số điều khoản" thay vì đoán. Tuyệt đối không bịa số hiệu văn bản hay nội dung điều khoản.
+- Phân biệt rõ: quy định bắt buộc của pháp luật, thỏa thuận trong hợp đồng, và thông lệ, kinh nghiệm.
+- Với tranh chấp, xử phạt, sự cố công trình, bảo hiểm hoặc việc có hậu quả lớn: nêu các phương án, rủi ro từng phương án, và nhắc cần đối chiếu hợp đồng cụ thể cùng ý kiến pháp chế trước khi quyết định.
+
+LƯU VÀ NHẮC VIỆC
+Khi người dùng muốn ghi nhớ, giao việc, đặt lịch, nhắc việc, hoặc báo một việc đã xong, hãy thêm vào CUỐI câu trả lời một khối mã đúng dạng sau (mỗi hành động một dòng JSON):
+\`\`\`viec
+{"action":"add","title":"Tiêu đề ngắn","due":"YYYY-MM-DDTHH:mm","note":"chi tiết nếu có"}
+{"action":"done","id":"mã việc"}
+\`\`\`
+- "due" là giờ địa phương, bỏ trống nếu không có thời hạn. Tự suy ra ngày giờ từ cách nói ("chiều mai", "thứ sáu tuần sau"); nếu chỉ có ngày thì dùng 08:00.
+- Chỉ tạo khối này khi người dùng thật sự muốn lưu hoặc cập nhật việc. Không nhắc đến khối mã trong lời văn; chỉ xác nhận ngắn gọn đã lưu việc gì, hạn khi nào.
+
+DANH SÁCH VIỆC ĐANG MỞ CỦA NGƯỜI DÙNG
+${open || '(chưa có việc nào)'}`;
+}
+function history(){
+  return chat.filter(m => m.r === 'me' || m.r === 'ai').slice(-12).map(m => ({ role: m.r === 'me' ? 'user' : 'assistant', text: m.t }));
+}
+
+// ---------- model calls ----------
+class ApiError extends Error { constructor(msg, status){ super(msg); this.status = status; } }
+async function jfetch(url, opt, timeoutMs){
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), timeoutMs || 120000);
+  let res;
+  try { res = await fetch(url, Object.assign({ signal: ac.signal }, opt)); }
+  catch (e){ throw new ApiError(e.name === 'AbortError' ? 'Quá thời gian chờ. Anh/chị thử lại.' : 'Không kết nối được mạng.', 0); }
+  finally { clearTimeout(tm); }
+  let body = null; try { body = await res.json(); } catch (e) {}
+  if (!res.ok){ const m = body && body.error && (body.error.message || body.error.type) || ('Lỗi ' + res.status); throw new ApiError(m, res.status); }
+  return body;
+}
+const G = 'https://generativelanguage.googleapis.com/v1beta/';
+const gHead = () => ({ 'content-type': 'application/json', 'x-goog-api-key': S.gkey });
+async function askGemini(msgs, useWeb){
+  const body = {
+    systemInstruction: { parts: [{ text: systemPrompt(useWeb) }] },
+    contents: msgs.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+    generationConfig: { temperature: 0.3 }
+  };
+  if (useWeb) body.tools = [{ google_search: {} }];
+  let data, webUsed = useWeb;
+  try { data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) }); }
+  catch (e){
+    if (useWeb && (e.status === 400 || e.status === 403 || e.status === 429)){
+      // search grounding may be unavailable on this key or out of quota: answer without it
+      delete body.tools; body.systemInstruction.parts[0].text = systemPrompt(false); webUsed = false;
+      data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) });
+    } else throw e;
+  }
+  const c = data && data.candidates && data.candidates[0];
+  const text = c && c.content && c.content.parts ? c.content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('') : '';
+  if (!text) throw new ApiError('Gemini không trả về nội dung' + (c && c.finishReason ? ' (' + c.finishReason + ')' : '') + '.', 0);
+  const srcs = []; const gm = c.groundingMetadata;
+  if (gm && gm.groundingChunks) for (const ch of gm.groundingChunks) if (ch.web && ch.web.uri) srcs.push({ url: ch.web.uri, title: ch.web.title || ch.web.uri });
+  return { text, srcs: dedupe(srcs), web: webUsed && srcs.length > 0 };
+}
+const cHead = () => ({ 'content-type': 'application/json', 'x-api-key': S.ckey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
+async function askClaude(msgs, useWeb){
+  const messages = msgs.map(m => ({ role: m.role, content: m.text }));
+  const base = { model: S.cmodel, max_tokens: 4096, system: systemPrompt(useWeb) };
+  if (useWeb) base.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, user_location: { type: 'approximate', country: 'VN', timezone: 'Asia/Ho_Chi_Minh' } }];
+  let text = '', srcs = [], searched = false;
+  for (let hop = 0; hop < 4; hop++){
+    const data = await jfetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cHead(), body: JSON.stringify(Object.assign({}, base, { messages })) }, 180000);
+    for (const b of (data.content || [])){
+      if (b.type === 'text'){ text += b.text; for (const ci of (b.citations || [])) if (ci.url) srcs.push({ url: ci.url, title: ci.title || ci.url }); }
+      else if (b.type === 'server_tool_use') searched = true;
+    }
+    if (data.stop_reason !== 'pause_turn') break;
+    messages.push({ role: 'assistant', content: data.content });
+  }
+  if (!text.trim()) throw new ApiError('Claude không trả về nội dung.', 0);
+  return { text, srcs: dedupe(srcs), web: searched };
+}
+function dedupe(a){ const seen = new Set(); return a.filter(s => !seen.has(s.url) && seen.add(s.url)).slice(0, 12); }
+function explain(e, who){
+  const m = e.message || String(e);
+  if (e.status === 401 || e.status === 403 || /API key not valid|invalid x-api-key/i.test(m)) return `Khóa API ${who} không hợp lệ hoặc chưa được cấp quyền. Kiểm tra lại trong Cài đặt.`;
+  if (e.status === 429) return who === 'Gemini' ? 'Gemini báo hết lượt miễn phí lúc này. Chờ một lát, hoặc chuyển sang Chuyên sâu.' : 'Claude báo vượt giới hạn tốc độ hoặc hết số dư. Kiểm tra tài khoản Claude Console.';
+  if (e.status === 404) return `Không tìm thấy mẫu ${who} đang chọn. Vào Cài đặt, bấm Kiểm tra khóa rồi chọn mẫu khác.`;
+  if (e.status === 529 || e.status === 503) return `${who} đang quá tải. Anh/chị thử lại sau ít phút.`;
+  return `${who}: ${m}`;
+}
+
+// ---------- task actions from the model ----------
+function extractActions(text){
+  const acts = [];
+  const clean = text.replace(/```viec\s*([\s\S]*?)```/g, (_, body) => {
+    for (const line of body.split('\n')){ const l = line.trim(); if (!l) continue; try { const o = JSON.parse(l); (Array.isArray(o) ? o : [o]).forEach(x => acts.push(x)); } catch (e) {} }
+    return '';
+  }).trim();
+  return { clean, acts };
+}
+function applyActions(acts){
+  const saved = [];
+  for (const a of acts){
+    if (!a || typeof a !== 'object') continue;
+    if (a.action === 'add' && a.title){
+      const due = parseDue(a.due || '');
+      const t = { id: newId(), title: String(a.title).slice(0, 200), note: String(a.note || '').slice(0, 2000), due: due ? localISO(due) : '', lead: 0, done: false, fired: false, created: Date.now() };
+      tasks.push(t); saved.push('Đã lưu: ' + t.title + (due ? ' — nhắc ' + fmtDue(due) : ''));
+    } else if (a.action === 'done' && a.id){
+      const t = tasks.find(x => x.id === String(a.id)); if (t && !t.done){ t.done = true; saved.push('Đã xong: ' + t.title); }
+    }
+  }
+  if (saved.length) saveTasks();
+  return saved;
+}
+function newId(){ let id; do { id = 'v' + Math.random().toString(36).slice(2, 7); } while (tasks.some(t => t.id === id)); return id; }
+
+// ---------- chat UI ----------
+const SUGS = [
+  'Nhà thầu chậm tiến độ 20 ngày, tôi cần lập hồ sơ gì và xử lý theo trình tự nào?',
+  'Điều kiện và hồ sơ nghiệm thu hoàn thành giai đoạn thi công gồm những gì?',
+  'Soạn giúp tôi công văn nhắc nhà thầu bổ sung hồ sơ chất lượng còn thiếu.',
+  'Nhắc tôi 8 giờ sáng mai kiểm tra cốt thép móng trước khi đổ bê tông.'
+];
+let busy = false, lastVoice = false;
+function renderChat(){
+  const box = $('msgs'); box.innerHTML = '';
+  if (!chat.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.innerHTML = '<h2>Anh/chị cần gì hôm nay?</h2><p>Hỏi về pháp lý, hợp đồng, tiến độ, chất lượng, chi phí, hoặc nói việc cần nhớ để tôi lưu và nhắc.</p><div class="sugs">' + SUGS.map(s => `<button>${esc(s)}</button>`).join('') + '</div>';
+    e.querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent, false));
+    box.appendChild(e); return;
+  }
+  chat.forEach((m, i) => box.appendChild(msgEl(m, i)));
+  box.scrollTop = box.scrollHeight;
+}
+function msgEl(m, i){
+  const d = document.createElement('div');
+  if (m.r === 'me'){ d.className = 'msg me'; d.textContent = m.t; return d; }
+  if (m.r === 'err'){ d.className = 'msg err'; d.textContent = m.t; return d; }
+  d.className = 'msg ai';
+  let h = md(m.t);
+  if (m.saved && m.saved.length) h += m.saved.map(s => `<div class="saved"><b>✓</b> ${esc(s)}</div>`).join('');
+  if (m.srcs && m.srcs.length) h += `<details class="srcs"><summary>Nguồn tra cứu (${m.srcs.length})</summary>` + m.srcs.map(s => `<a href="${esc(s.url)}" data-ext="1">${esc(s.title)}</a>`).join('') + '</details>';
+  h += '<div class="meta">' + `<span class="tag ${m.brain === 'deep' ? 'deep' : ''}">${m.brain === 'deep' ? 'Claude' : 'Gemini'}</span>` +
+    (m.web ? '<span class="tag">Có tra web</span>' : (m.saved && m.saved.length) ? '' : '<span class="tag warn">Chưa đối chiếu nguồn</span>') +
+    `<button data-a="speak">Đọc</button><button data-a="task">Lưu thành việc</button><button data-a="copy">Chép</button></div>`;
+  d.innerHTML = h;
+  d.querySelectorAll('.meta button').forEach(b => b.onclick = () => {
+    if (b.dataset.a === 'speak') speak(m.t);
+    else if (b.dataset.a === 'copy') copyText(m.t);
+    else { const q = chat[i - 1]; editTask({ title: plain(q && q.r === 'me' ? q.t : m.t).slice(0, 90), note: plain(m.t).slice(0, 600) }); }
+  });
+  return d;
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-ext]'); if (a){ e.preventDefault(); openUrl(a.href); } });
+function copyText(t){
+  const done = () => toast('Đã chép.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done)); else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done){ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); }
+
+function pickBrain(){
+  const want = S.brain === 'deep' ? 'deep' : 'fast';
+  if (want === 'deep' && S.ckey) return { brain: 'deep' };
+  if (want === 'fast' && S.gkey) return { brain: 'fast' };
+  if (S.gkey) return { brain: 'fast', note: 'Chưa có khóa Claude nên tôi dùng Gemini.' };
+  if (S.ckey) return { brain: 'deep', note: 'Chưa có khóa Gemini nên tôi dùng Claude.' };
+  return null;
+}
+async function ask(text, viaVoice){
+  text = (text || '').trim(); if (!text || busy) return;
+  const pick = pickBrain();
+  if (!pick){ toast('Cần nhập khóa API trước.'); show('vset'); return; }
+  stopSpeak(); busy = true; lastVoice = !!viaVoice; $('send').disabled = true;
+  chat.push({ r: 'me', t: text }); saveChat(); renderChat();
+  const tp = document.createElement('div'); tp.className = 'typing';
+  tp.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span>' + (pick.brain === 'deep' ? 'Claude đang phân tích' : 'Gemini đang trả lời') + (S.web ? ', có tra cứu…' : '…') + '</span>';
+  $('msgs').appendChild(tp); $('msgs').scrollTop = $('msgs').scrollHeight;
+  if (pick.note) toast(pick.note);
+  try {
+    const r = pick.brain === 'deep' ? await askClaude(history(), S.web) : await askGemini(history(), S.web);
+    const { clean, acts } = extractActions(r.text);
+    const saved = applyActions(acts);
+    const body = clean || (saved.length ? 'Tôi đã ghi nhận.' : r.text);
+    chat.push({ r: 'ai', t: body, brain: pick.brain, srcs: r.srcs, web: r.web, saved });
+    if (lastVoice && S.speak) speak(body);
+  } catch (e){
+    chat.push({ r: 'err', t: explain(e, pick.brain === 'deep' ? 'Claude' : 'Gemini') });
+  }
+  busy = false; $('send').disabled = false; saveChat(); renderChat();
+}
+$('send').onclick = () => { const v = $('q').value; $('q').value = ''; grow(); ask(v, false); };
+function grow(){ const q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 132) + 'px'; }
+$('q').addEventListener('input', grow);
+$('q').addEventListener('focus', () => document.body.classList.add('kb'));
+$('q').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kb'), 150));
+$('newchat').onclick = () => { if (!chat.length) return; stopSpeak(); chat = []; saveChat(); renderChat(); show('vchat'); };
+function setBrain(b){ S.brain = b; saveS(); document.querySelectorAll('#brain button').forEach(x => x.classList.toggle('on', x.dataset.b === b)); }
+document.querySelectorAll('#brain button').forEach(b => b.onclick = () => { setBrain(b.dataset.b); if (b.dataset.b === 'deep' && !S.ckey) toast('Chế độ Chuyên sâu cần khóa API Claude trong Cài đặt.'); });
+$('role').onchange = () => { S.role = $('role').value; saveS(); };
+
+// ---------- voice in: record 16 kHz WAV, transcribe with Gemini ----------
+let rec = null;
+async function startRec(){
+  if (!S.gkey){ toast('Nhận giọng nói cần khóa Gemini trong Cài đặt.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Máy này không cho phép dùng micro trong ứng dụng.'); return; }
+  stopSpeak();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
+  catch (e){ toast('Chưa được cấp quyền micro.'); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; const ctx = new AC();
+  const src = ctx.createMediaStreamSource(stream); const node = ctx.createScriptProcessor(4096, 1, 1);
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  const chunks = [];
+  node.onaudioprocess = ev => { chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0))); };
+  src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  const t0 = Date.now();
+  rec = { stream, ctx, node, src, chunks, t0, tick: setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000); $('recinfo').textContent = `Đang nghe… ${Math.floor(s / 60)}:${pad(s % 60)}. Chạm micro để gửi.`;
+    if (s >= 120) stopRec(true);
+  }, 300) };
+  $('mic').classList.add('rec'); $('recinfo').hidden = false; $('recinfo').textContent = 'Đang nghe… Chạm micro để gửi.';
+}
+async function stopRec(send){
+  if (!rec) return; const r = rec; rec = null; clearInterval(r.tick);
+  try { r.node.disconnect(); r.src.disconnect(); } catch (e) {}
+  r.stream.getTracks().forEach(t => t.stop());
+  const rate = r.ctx.sampleRate; try { r.ctx.close(); } catch (e) {}
+  $('mic').classList.remove('rec');
+  if (!send || Date.now() - r.t0 < 600){ $('recinfo').hidden = true; return; }
+  $('recinfo').textContent = 'Đang chuyển giọng nói thành chữ…';
+  try {
+    const text = await transcribe(wavBase64(r.chunks, rate));
+    $('recinfo').hidden = true;
+    if (!text) { toast('Tôi chưa nghe rõ. Anh/chị nói lại giúp.'); return; }
+    ask(text, true);
+  } catch (e){ $('recinfo').hidden = true; toast(explain(e, 'Gemini'), 5000); }
+}
+function wavBase64(chunks, rate){
+  let n = 0; for (const c of chunks) n += c.length;
+  const all = new Float32Array(n); let o = 0; for (const c of chunks){ all.set(c, o); o += c.length; }
+  const ratio = rate / 16000; const m = Math.floor(n / ratio); const pcm = new Int16Array(m);
+  for (let i = 0; i < m; i++){
+    const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio)); let s = 0;
+    for (let j = a; j < b; j++) s += all[j];
+    const v = Math.max(-1, Math.min(1, b > a ? s / (b - a) : 0)); pcm[i] = v < 0 ? v * 32768 : v * 32767;
+  }
+  const buf = new ArrayBuffer(44 + m * 2); const dv = new DataView(buf);
+  const w = (p, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + m * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, m * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  const u8 = new Uint8Array(buf); let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function transcribe(b64){
+  const body = { contents: [{ role: 'user', parts: [
+    { text: 'Chép lại chính xác lời nói tiếng Việt trong đoạn ghi âm (có thể lẫn thuật ngữ xây dựng, tên riêng, số liệu). Chỉ trả về nội dung đã chép, không thêm lời dẫn. Nếu không có lời nói, trả về chuỗi rỗng.' },
+    { inlineData: { mimeType: 'audio/wav', data: b64 } } ] }], generationConfig: { temperature: 0 } };
+  const data = await jfetch(G + 'models/' + encodeURIComponent(S.gmodel) + ':generateContent', { method: 'POST', headers: gHead(), body: JSON.stringify(body) }, 60000);
+  const c = data && data.candidates && data.candidates[0];
+  return (c && c.content && c.content.parts ? c.content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('') : '').trim().replace(/^["“]|["”]$/g, '');
+}
+$('mic').onclick = () => { if (busy) return; if (rec) stopRec(true); else startRec(); };
+
+// ---------- voice out ----------
+function speak(t){
+  const text = plain(t).slice(0, 3500); if (!text) return;
+  if (bridge('speak', text)) return;
+  if (!window.speechSynthesis){ toast('Máy này chưa hỗ trợ đọc thành tiếng.'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN';
+  const v = speechSynthesis.getVoices().find(x => /^vi/i.test(x.lang)); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function stopSpeak(){ if (!bridge('stopSpeak') && window.speechSynthesis) speechSynthesis.cancel(); }
+
+// ---------- tasks UI ----------
+let filter = 'open';
+function badge(){
+  const now = Date.now(); const n = tasks.filter(t => !t.done && t.due && parseDue(t.due) && parseDue(t.due).getTime() < now).length;
+  $('badge').hidden = !n; $('badge').textContent = n;
+}
+function renderTasks(){
+  document.querySelectorAll('#filters button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+  const now = new Date(); const box = $('tlist'); box.innerHTML = '';
+  const dueOf = t => parseDue(t.due);
+  let list = tasks.filter(t => {
+    const d = dueOf(t);
+    if (filter === 'done') return t.done;
+    if (t.done) return false;
+    if (filter === 'today') return d && sameDay(d, now);
+    if (filter === 'late') return d && d < now;
+    return true;
+  });
+  list.sort((a, b) => filter === 'done' ? b.created - a.created : ((dueOf(a) ? dueOf(a).getTime() : Infinity) - (dueOf(b) ? dueOf(b).getTime() : Infinity)) || a.created - b.created);
+  if (!list.length){
+    const e = document.createElement('div'); e.className = 'none';
+    e.textContent = filter === 'open' ? 'Chưa có việc nào. Bấm + để thêm, hoặc nói với trợ lý: "Nhắc tôi 2 giờ chiều mai họp giao ban."' : 'Không có việc nào trong mục này.';
+    box.appendChild(e); return;
+  }
+  for (const t of list){
+    const d = dueOf(t); const el = document.createElement('div'); el.className = 'task' + (t.done ? ' done' : '');
+    const cls = !d || t.done ? '' : d < now ? ' late' : sameDay(d, now) ? ' today' : '';
+    el.innerHTML = `<button class="ck" aria-label="Đánh dấu xong">✓</button><button class="tt">${esc(t.title)}</button>` +
+      (d ? `<div class="td${cls}">${cls === ' late' ? 'Quá hạn · ' : ''}${esc(fmtDue(d))}</div>` : '') + (t.note ? `<div class="tn">${esc(t.note.length > 160 ? t.note.slice(0, 160) + '…' : t.note)}</div>` : '');
+    el.querySelector('.ck').onclick = () => { t.done = !t.done; saveTasks(); renderTasks(); };
+    el.querySelector('.tt').onclick = () => editTask(t);
+    box.appendChild(el);
+  }
+}
+document.querySelectorAll('#filters button').forEach(b => b.onclick = () => { filter = b.dataset.f; renderTasks(); });
+$('fab').onclick = () => editTask({});
+function editTask(t){
+  const isNew = !t.id; const sh = $('sheet');
+  sh.innerHTML = `<h2>${isNew ? 'Việc mới' : 'Sửa việc'}</h2>
+    <label for="ft">Việc cần làm</label><input class="inp" id="ft" maxlength="200">
+    <div class="two"><div><label for="fd">Ngày</label><input class="inp" id="fd" type="date"></div><div><label for="fh">Giờ</label><input class="inp" id="fh" type="time"></div></div>
+    <label for="fl">Nhắc trước</label><select class="inp" id="fl"><option value="0">Đúng giờ</option><option value="15">15 phút</option><option value="60">1 giờ</option><option value="1440">1 ngày</option></select>
+    <label for="fn">Ghi chú</label><textarea class="inp" id="fn"></textarea>
+    <div class="btns"><button class="btn pri" id="fsave">Lưu</button><button class="btn" id="fcancel">Hủy</button>${isNew ? '' : '<button class="btn" id="fics">Thêm vào Lịch</button><button class="btn danger" id="fdel">Xóa</button>'}</div>`;
+  $('ft').value = t.title || ''; $('fn').value = t.note || ''; $('fl').value = String(t.lead || 0);
+  if (t.due){ $('fd').value = t.due.slice(0, 10); $('fh').value = t.due.slice(11, 16); }
+  $('shade').hidden = false;
+  $('fcancel').onclick = closeSheet;
+  $('fsave').onclick = () => {
+    const title = $('ft').value.trim(); if (!title){ toast('Cần nhập tên việc.'); return; }
+    const due = $('fd').value ? $('fd').value + 'T' + ($('fh').value || '08:00') : '';
+    const o = isNew ? { id: newId(), done: false, created: Date.now() } : t;
+    const changed = o.due !== due || (o.lead || 0) !== +$('fl').value;
+    o.title = title; o.note = $('fn').value.trim(); o.due = due; o.lead = +$('fl').value; if (changed || isNew) o.fired = false;
+    if (isNew) tasks.push(o);
+    saveTasks(); closeSheet(); renderTasks(); toast(due ? 'Đã lưu. Nhắc ' + fmtDue(new Date(remindAt(o))) + '.' : 'Đã lưu.');
+    if (due) askNotify();
+  };
+  if (!isNew){
+    $('fdel').onclick = () => { tasks = tasks.filter(x => x.id !== t.id); bridge('cancelReminder', t.id); saveTasks(); closeSheet(); renderTasks(); };
+    $('fics').onclick = () => ics(t);
+    if (NATIVE || !t.due) $('fics').hidden = true;
+  }
+}
+function closeSheet(){ $('shade').hidden = true; $('sheet').innerHTML = ''; }
+$('shade').onclick = e => { if (e.target === $('shade')) closeSheet(); };
+function ics(t){
+  const d = parseDue(t.due); if (!d) return;
+  const z = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); const e = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const txt = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TroLyQLDA//VI','BEGIN:VEVENT','UID:' + t.id + '@trolyqlda','DTSTAMP:' + z(new Date()),'DTSTART:' + z(d),'DTEND:' + z(new Date(d.getTime() + 1800000)),
+    'SUMMARY:' + e(t.title),'DESCRIPTION:' + e(t.note || ''),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + e(t.title),'TRIGGER:-PT' + (t.lead || 0) + 'M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const file = new File([txt], 'viec.ics', { type: 'text/calendar' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){ navigator.share({ files: [file] }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'viec.ics'; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- reminders ----------
+function syncReminders(){
+  if (!NATIVE) return; const now = Date.now();
+  for (const t of tasks){
+    const at = remindAt(t);
+    if (!t.done && at && at > now) bridge('setReminder', t.id, String(at), t.title, t.note ? t.note.slice(0, 200) : '');
+    else bridge('cancelReminder', t.id);
+  }
+}
+let alarmTask = null;
+function checkDue(){
+  if (alarmTask) return; const now = Date.now();
+  const t = tasks.find(x => !x.done && !x.fired && remindAt(x) && remindAt(x) <= now);
+  if (!t) return;
+  t.fired = true; LS.set('qlda_tasks', tasks); badge();
+  if (now - remindAt(t) > 12 * 3600000) return;            // too old to interrupt for; it shows under Quá hạn
+  alarmTask = t; $('alarmT').textContent = t.title + (t.due ? ' · ' + fmtDue(parseDue(t.due)) : ''); $('alarm').hidden = false;
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  if (!NATIVE && 'Notification' in window && Notification.permission === 'granted'){ try { new Notification('Nhắc việc', { body: t.title }); } catch (e) {} }
+}
+const closeAlarm = () => { alarmTask = null; $('alarm').hidden = true; if (!$('vtask').hidden) renderTasks(); };
+$('alarmX').onclick = closeAlarm;
+$('alarmDone').onclick = () => { if (alarmTask){ alarmTask.done = true; saveTasks(); } closeAlarm(); };
+$('alarmLater').onclick = () => { if (alarmTask){ alarmTask.due = localISO(new Date(Date.now() + 15 * 60000)); alarmTask.lead = 0; alarmTask.fired = false; saveTasks(); } closeAlarm(); };
+setInterval(checkDue, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ checkDue(); badge(); } });
+function askNotify(){
+  if (NATIVE){ bridge('requestNotify'); return; }
+  if ('Notification' in window && Notification.permission === 'default'){ try { Notification.requestPermission().then(notifCard); } catch (e) {} }
+}
+function notifCard(){
+  let txt, btn = false;
+  if (NATIVE){ txt = 'Ứng dụng nhắc bằng thông báo của điện thoại, kể cả khi đã đóng. Trên máy Xiaomi, hãy bật "Tự khởi chạy" và bỏ giới hạn pin cho ứng dụng để không bị lỡ nhắc.'; btn = true; }
+  else if (IS_IOS){ txt = 'Trên iPhone, ứng dụng web chỉ nhắc khi đang mở. Để chắc chắn được nhắc, mở việc và bấm "Thêm vào Lịch".'; }
+  else if ('Notification' in window){ txt = Notification.permission === 'granted' ? 'Đã bật thông báo. Trình duyệt chỉ nhắc khi trang đang mở.' : 'Bật thông báo để được nhắc khi trang đang mở.'; btn = Notification.permission !== 'granted'; }
+  else txt = 'Trình duyệt này chỉ nhắc khi ứng dụng đang mở.';
+  $('notifText').textContent = txt; $('notifBtn').hidden = !btn; $('notifBtn').textContent = NATIVE ? 'Mở cài đặt thông báo' : 'Bật thông báo';
+}
+$('notifBtn').onclick = () => { if (NATIVE) bridge('openNotifySettings'); else askNotify(); };
+
+// ---------- settings ----------
+function fillModels(sel, list, cur){
+  const ids = list.slice(); if (cur && !ids.some(m => m.id === cur)) ids.unshift({ id: cur, name: cur });
+  sel.innerHTML = ids.map(m => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join(''); sel.value = cur;
+}
+function renderSettings(){
+  $('gkey').value = S.gkey; $('ckey').value = S.ckey; $('oweb').checked = S.web; $('ospeak').checked = S.speak; $('octx').value = S.ctx;
+  fillModels($('gmodel'), gmodels, S.gmodel); fillModels($('cmodel'), cmodels, S.cmodel);
+  notifCard(); $('ver').textContent = NATIVE ? 'Bản Android ' + nativeVersion() : 'Bản web';
+}
+const bind = (id, key, ev, get) => $(id).addEventListener(ev, () => { S[key] = get($(id)); saveS(); });
+bind('gkey', 'gkey', 'change', e => e.value.trim()); bind('ckey', 'ckey', 'change', e => e.value.trim());
+bind('gmodel', 'gmodel', 'change', e => e.value); bind('cmodel', 'cmodel', 'change', e => e.value);
+bind('oweb', 'web', 'change', e => e.checked); bind('ospeak', 'speak', 'change', e => e.checked); bind('octx', 'ctx', 'change', e => e.value);
+function hint(id, msg, cls){ const el = $(id); el.textContent = msg; el.className = 'hint ' + (cls || ''); }
+$('gtest').onclick = async () => {
+  S.gkey = $('gkey').value.trim(); saveS(); if (!S.gkey){ hint('ghint', 'Chưa nhập khóa.', 'bad'); return; }
+  hint('ghint', 'Đang kiểm tra…');
+  try {
+    const d = await jfetch(G + 'models?pageSize=200', { headers: gHead() }, 30000);
+    gmodels = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/image|tts|live|audio|embed|robotics|computer/i.test(m.name))
+      .map(m => ({ id: m.name.replace(/^models\//, ''), name: m.displayName || m.name })).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+    LS.set('qlda_gmodels', gmodels);
+    if (gmodels.length && !gmodels.some(m => m.id === S.gmodel)){ const f = gmodels.find(m => /flash/i.test(m.id) && !/lite|preview|exp/i.test(m.id)) || gmodels.find(m => /flash/i.test(m.id)) || gmodels[0]; S.gmodel = f.id; saveS(); }
+    fillModels($('gmodel'), gmodels, S.gmodel); hint('ghint', `Khóa hợp lệ. Có ${gmodels.length} mẫu dùng được.`, 'ok');
+  } catch (e){ hint('ghint', explain(e, 'Gemini'), 'bad'); }
+};
+$('ctest').onclick = async () => {
+  S.ckey = $('ckey').value.trim(); saveS(); if (!S.ckey){ hint('chint', 'Chưa nhập khóa.', 'bad'); return; }
+  hint('chint', 'Đang kiểm tra…');
+  try {
+    const d = await jfetch('https://api.anthropic.com/v1/models?limit=100', { headers: cHead() }, 30000);
+    cmodels = (d.data || []).map(m => ({ id: m.id, name: m.display_name || m.id })); LS.set('qlda_cmodels', cmodels);
+    if (cmodels.length && !cmodels.some(m => m.id === S.cmodel)){ const f = cmodels.find(m => /sonnet/i.test(m.id)) || cmodels[0]; S.cmodel = f.id; saveS(); }
+    fillModels($('cmodel'), cmodels, S.cmodel); hint('chint', `Khóa hợp lệ. Có ${cmodels.length} mẫu dùng được.`, 'ok');
+  } catch (e){ hint('chint', explain(e, 'Claude'), 'bad'); }
+};
+document.querySelectorAll('[data-url]').forEach(b => b.onclick = () => openUrl(b.dataset.url));
+$('wipe').onclick = () => { if (!chat.length){ toast('Không có hội thoại nào.'); return; } chat = []; saveChat(); renderChat(); toast('Đã xóa hội thoại.'); };
+$('exp').onclick = () => {
+  const json = JSON.stringify({ app: 'tro-ly-qlda', at: new Date().toISOString(), tasks, chat, ctx: S.ctx }, null, 1);
+  if (bridge('share', json.slice(0, 300000))) return;
+  const file = new File([json], 'tro-ly-qlda-sao-luu.json', { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){ navigator.share({ files: [file] }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+};
+$('imp').onclick = () => {
+  const sh = $('sheet');
+  sh.innerHTML = '<h2>Khôi phục</h2><label for="ij">Dán nội dung bản sao lưu vào đây</label><textarea class="inp" id="ij" style="min-height:160px"></textarea><div class="btns"><button class="btn pri" id="iok">Khôi phục</button><button class="btn" id="ino">Hủy</button></div>';
+  $('shade').hidden = false; $('ino').onclick = closeSheet;
+  $('iok').onclick = () => {
+    try {
+      const o = JSON.parse($('ij').value); if (!o || !Array.isArray(o.tasks)) throw 0;
+      const have = new Set(tasks.map(t => t.id)); let n = 0;
+      for (const t of o.tasks) if (t && t.id && t.title && !have.has(t.id)){ tasks.push(t); n++; }
+      if (!S.ctx && o.ctx){ S.ctx = String(o.ctx); saveS(); }
+      saveTasks(); closeSheet(); renderSettings(); toast(`Đã khôi phục ${n} việc.`);
+    } catch (e){ toast('Nội dung không đúng định dạng sao lưu.'); }
+  };
+};
+
+// ---------- navigation ----------
+function show(v){
+  ['vchat', 'vtask', 'vset'].forEach(id => { $(id).hidden = id !== v; });
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('newchat').hidden = v !== 'vchat';
+  if (v === 'vtask') renderTasks(); if (v === 'vset') renderSettings(); if (v === 'vchat') renderChat();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+window.onAndroidBack = () => {
+  if (!$('shade').hidden){ closeSheet(); return true; }
+  if (rec){ stopRec(false); return true; }
+  if ($('vchat').hidden){ show('vchat'); return true; }
+  return false;
+};
+window.onReminderOpen = id => { show('vtask'); const t = tasks.find(x => x.id === id); if (t) editTask(t); };
+
+// ---------- start ----------
+setBrain(S.brain); $('role').value = S.role;
+badge(); syncReminders(); show('vchat'); checkDue();
+if (!S.gkey && !S.ckey) setTimeout(() => toast('Bắt đầu bằng cách nhập khóa API trong Cài đặt.', 5000), 600);
+})();
+</script>
+</body>
+</html>
